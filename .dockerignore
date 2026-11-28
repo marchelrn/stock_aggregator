@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+!.env.example
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+api/bin
+api/tmp
+backend-backup
+user-testing
