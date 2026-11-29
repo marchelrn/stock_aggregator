@@ -3,7 +3,8 @@
   "services": {
     "api": {
       "root": "api",
-      "runtime": "go"
+      "runtime": "go",
+      "entrypoint": "main.go"
     },
     "frontend": {
       "root": "frontend",
