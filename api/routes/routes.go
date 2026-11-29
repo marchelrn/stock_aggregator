@@ -38,10 +38,16 @@ func SetupRoutes(s *contract.Service) *gin.Engine {
 	r.Use(rateLimitter)
 
 	defaultConfig := cors.DefaultConfig()
-	defaultConfig.AllowAllOrigins = false
-	defaultConfig.AllowOrigins = []string{"https://stockaggregator.me"}
+	defaultConfig.AllowOrigins = []string{
+		"https://stockaggregator.me",
+		"https://www.stockaggregator.me",
+		"http://localhost:3000",
+	}
 	defaultConfig.AllowMethods = []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"}
-	defaultConfig.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization", "Accept", "X-Requested-With"}
+	defaultConfig.AllowHeaders = []string{
+    "Origin", "Content-Length", "Content-Type",
+    "Authorization", "Accept", "X-Requested-With",
+	}
 	defaultConfig.AllowCredentials = true
 	defaultConfig.ExposeHeaders = []string{"Content-Length"}
 	r.Use(cors.New(defaultConfig))
