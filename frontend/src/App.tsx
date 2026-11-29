@@ -142,7 +142,7 @@ function Nav() {
           {[
             ["/", "Dashboard"],
             ["/manage", "Broker"],
-            ["/performance", "Performance"],
+            // ["/performance", "Performance"], UNDER DEVELOPMENT !!
             ["/market", "Market"],
           ].map(([path, label]) => (
             <NavLink
