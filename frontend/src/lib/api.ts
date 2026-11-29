@@ -5,7 +5,7 @@
 const env = String(import.meta.env.VITE_ENV || "").toUpperCase();
 const isDevelopment = env === "DEVELOPMENT";
 const localHostUrl = import.meta.env.VITE_API_URL;
-const productionUrl = import.meta.env.API_URL;
+const productionUrl = import.meta.env.VITE_PROD_API_URL;
 
 const defaultUrl = isDevelopment
   ? localHostUrl || productionUrl
