@@ -102,7 +102,7 @@ ENCRYPTION_KEY="$(openssl rand -hex 16)"
 
 ### 3. Build dan push image ke ACR
 
-Buat API terlebih dahulu agar mendapat URL publiknya. ACR membangun Dockerfile di Azure, jadi Docker lokal tidak dibutuhkan untuk langkah ini.
+Buat API terlebih dahulu agar mendapat URL publiknya. `az acr build` dapat digunakan jika fitur build ACR tersedia di region registry. Jika perintah gagal dengan `NoRegisteredProviderFound` untuk `registries/listBuildSourceUploadUrl`, build image dengan Docker lokal lalu push ke ACR:
 
 ```sh
 az acr build \
@@ -110,6 +110,14 @@ az acr build \
   --image stock-api:latest \
   --file api/Dockerfile \
   .
+```
+
+Jika build ACR tidak tersedia di region, gunakan Docker lokal:
+
+```sh
+az acr login --name "$ACR"
+docker build -f api/Dockerfile -t "$ACR.azurecr.io/stock-api:latest" .
+docker push "$ACR.azurecr.io/stock-api:latest"
 
 az identity create --resource-group "$RG" --name "$IDENTITY"
 IDENTITY_ID="$(az identity show \
@@ -122,6 +130,18 @@ az role assignment create \
   --assignee "$IDENTITY_PRINCIPAL_ID" \
   --scope "$ACR_ID" \
   --role AcrPull
+```
+
+Container Apps menggunakan managed identity untuk pull image. Pastikan ACR mengizinkan autentikasi token ARM:
+
+```sh
+az acr config authentication-as-arm show -r "$ACR" --output table
+```
+
+Jika statusnya `disabled`, aktifkan:
+
+```sh
+az acr config authentication-as-arm update -r "$ACR" --status enabled
 ```
 
 Role assignment dapat memerlukan waktu singkat untuk berlaku. Deploy API dengan secret Azure Container Apps (secret tidak dimasukkan ke image):
@@ -173,6 +193,17 @@ az acr build \
   --file frontend/Dockerfile \
   --build-arg "VITE_API_URL=$API_URL" \
   .
+```
+
+Jika build ACR tidak tersedia di region, gunakan Docker lokal:
+
+```sh
+az acr login --name "$ACR"
+docker build \
+  --build-arg "VITE_API_URL=$API_URL" \
+  -f frontend/Dockerfile \
+  -t "$ACR.azurecr.io/stock-aggregator-frontend:latest" .
+docker push "$ACR.azurecr.io/stock-aggregator-frontend:latest"
 
 az containerapp create \
   --name stock-aggregator-web \
