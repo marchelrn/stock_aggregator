@@ -3,13 +3,11 @@
 // mirroring the singleton `ref` used in the Vue version.
 
 const env = String(import.meta.env.VITE_ENV || "").toUpperCase();
-const isProduction = env === "DEVELOPMENT";
+const isProduction = env === "PRODUCTION";
 const localHostUrl = import.meta.env.VITE_API_URL;
 const productionUrl = import.meta.env.VITE_PROD_API_URL;
 
-const defaultUrl = isProduction
-  ? localHostUrl || productionUrl
-  : productionUrl;
+const defaultUrl = isProduction ? localHostUrl || productionUrl : productionUrl;
 let baseUrl = defaultUrl.replace(/\/$/, "");
 
 // Dikirim ke window saat server membalas 401 untuk request yang membawa token
