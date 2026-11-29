@@ -4,12 +4,12 @@
 
 const env = String(import.meta.env.VITE_ENV || "").toUpperCase();
 const isDevelopment = env === "DEVELOPMENT";
-const localhostUrl = "http://localhost:8080";
-const renderUrl =
-  import.meta.env.VITE_API_URL || "https://stock-api-8ftf.onrender.com";
+const localHostUrl = import.meta.env.VITE_API_URL;
+const productionUrl = import.meta.env.API_URL;
 
-const defaultUrl =
-  import.meta.env.VITE_API_URL || (isDevelopment ? localhostUrl : renderUrl);
+const defaultUrl = isDevelopment
+  ? localHostUrl || productionUrl
+  : productionUrl;
 let baseUrl = defaultUrl.replace(/\/$/, "");
 
 // Dikirim ke window saat server membalas 401 untuk request yang membawa token
