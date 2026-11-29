@@ -3,11 +3,11 @@
 // mirroring the singleton `ref` used in the Vue version.
 
 const env = String(import.meta.env.VITE_ENV || "").toUpperCase();
-const isDevelopment = env === "DEVELOPMENT";
+const isProduction = env === "DEVELOPMENT";
 const localHostUrl = import.meta.env.VITE_API_URL;
 const productionUrl = import.meta.env.VITE_PROD_API_URL;
 
-const defaultUrl = isDevelopment
+const defaultUrl = isProduction
   ? localHostUrl || productionUrl
   : productionUrl;
 let baseUrl = defaultUrl.replace(/\/$/, "");
@@ -25,8 +25,8 @@ export class ApiError extends Error {
   }
 }
 
-export function getIsDevelopment(): boolean {
-  return isDevelopment;
+export function getisProduction(): boolean {
+  return isProduction;
 }
 
 export function getBaseUrl(): string {
@@ -75,5 +75,5 @@ export async function api<T = any>(
 }
 
 export function useApi() {
-  return { getBaseUrl, setBaseUrl, api, getIsDevelopment };
+  return { getBaseUrl, setBaseUrl, api, getisProduction };
 }

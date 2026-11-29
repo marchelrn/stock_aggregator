@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "react-toastify";
-import { api, ApiError, getBaseUrl, getIsDevelopment } from "../lib/api";
+import { api, ApiError, getBaseUrl, getisProduction } from "../lib/api";
 import { buildSummary, normalizeArray } from "../lib/portfolio";
 import type {
   Broker,
@@ -104,7 +104,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const loadDashboard = useCallback(
     async (options: { silent?: boolean; refreshPrices?: boolean } = {}) => {
       let { silent = false } = options;
-      if (getIsDevelopment()) {
+      if (getisProduction()) {
         silent = true;
       }
       if (!silent) setStatus("Loading data...");
@@ -465,34 +465,47 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       }
     }, [setStatus]);
 
-  const syncSetupHistorical = useCallback(async (brokerName: string): Promise<SetupSyncResponse> => {
-    const path = "/api/gmail/setup-sync";
-    const start = await api<{ job_id: string } | SetupSyncResponse>(path + `?async=1&gemini=${allowGeminiForSync() ? 1 : 0}`, {
-      body: JSON.stringify({ broker_name: brokerName }),
-      method: "POST",
-    });
-    if (!("job_id" in start)) return start;
+  const syncSetupHistorical = useCallback(
+    async (brokerName: string): Promise<SetupSyncResponse> => {
+      const path = "/api/gmail/setup-sync";
+      const start = await api<{ job_id: string } | SetupSyncResponse>(
+        path + `?async=1&gemini=${allowGeminiForSync() ? 1 : 0}`,
+        {
+          body: JSON.stringify({ broker_name: brokerName }),
+          method: "POST",
+        },
+      );
+      if (!("job_id" in start)) return start;
 
-    type Progress = { running: true } | { running: false; result: SetupSyncResponse };
-    let failures = 0;
-    for (;;) {
-      await new Promise(resolve => window.setTimeout(resolve, 3000));
-      let status: Progress;
-      try {
-        status = await api<Progress>(path + "/" + encodeURIComponent(start.job_id), { cache: "no-store" });
-        failures = 0;
-      } catch (err) {
-        if (++failures >= 4 || (err instanceof ApiError && err.status < 500)) throw err;
-        continue;
+      type Progress =
+        | { running: true }
+        | { running: false; result: SetupSyncResponse };
+      let failures = 0;
+      for (;;) {
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        let status: Progress;
+        try {
+          status = await api<Progress>(
+            path + "/" + encodeURIComponent(start.job_id),
+            { cache: "no-store" },
+          );
+          failures = 0;
+        } catch (err) {
+          if (++failures >= 4 || (err instanceof ApiError && err.status < 500))
+            throw err;
+          continue;
+        }
+        if (!status.running) {
+          if (status.result.trade_warning)
+            toast.warn(status.result.trade_warning, { autoClose: false });
+          else if (status.result.trade_sync?.message)
+            toast.info(status.result.trade_sync.message);
+          return status.result;
+        }
       }
-      if (!status.running) {
-        if (status.result.trade_warning) toast.warn(status.result.trade_warning, { autoClose: false });
-        else if (status.result.trade_sync?.message)
-          toast.info(status.result.trade_sync.message);
-        return status.result;
-      }
-    }
-  }, []);
+    },
+    [],
+  );
 
   const loadCashMutations = useCallback(async (): Promise<
     CashMutationData[]
@@ -614,5 +627,7 @@ export function usePortfolio(): PortfolioContextValue {
 function allowGeminiForSync(): boolean {
   const provider = import.meta.env.VITE_TC_FALLBACK_PROVIDER;
   if (provider === "ollama" || provider === "docling") return false;
-  return window.confirm("Izinkan Google Gemini membaca PDF konfirmasi transaksi yang gagal dibaca selama sinkronisasi ini? PDF lengkap dapat memuat nama dan nomor rekening. Transaksi yang lolos validasi akan disimpan otomatis. Pilih Batal untuk melanjutkan dengan parser lokal saja.");
+  return window.confirm(
+    "Izinkan Google Gemini membaca PDF konfirmasi transaksi yang gagal dibaca selama sinkronisasi ini? PDF lengkap dapat memuat nama dan nomor rekening. Transaksi yang lolos validasi akan disimpan otomatis. Pilih Batal untuk melanjutkan dengan parser lokal saja.",
+  );
 }
