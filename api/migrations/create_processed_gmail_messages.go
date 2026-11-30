@@ -24,7 +24,7 @@ func (*CreateProcessedGmailMessagesTable) Up(conn *sql.Tx) error {
 			id SERIAL PRIMARY KEY,
 			user_id INTEGER NOT NULL,
 			message_id VARCHAR(255) NOT NULL,
-			message_type VARCHAR(50) NOT NULL,
+			message_type VARCHAR(255) NOT NULL,
 			processed_at TIMESTAMP NOT NULL DEFAULT NOW(),
 			trade_count INTEGER NOT NULL DEFAULT 0,
 			CONSTRAINT fk_processed_gmail_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE

@@ -200,18 +200,23 @@ func normalizeStoredTimestamp(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), time.Local)
 }
 
+func storedGmailRefreshToken(user *models.Users) (string, error) {
+	if user.GmailRefreshToken == nil || *user.GmailRefreshToken == "" {
+		return "", errs.BadRequest("Akun belum terhubung dengan Gmail. Gunakan tombol Hubungkan Gmail.")
+	}
+	token, err := utils.Decrypt(*user.GmailRefreshToken, config.GetConfig().EncryptionKey)
+	if err != nil || token == "" {
+		return "", errs.Conflict("Koneksi Gmail perlu diperbarui. Hubungkan kembali Gmail untuk melanjutkan sinkronisasi.")
+	}
+	return token, nil
+}
+
 // getGmailClient creates a Gmail API client using the user's stored OAuth tokens
 func (s *GmailServiceImpl) getGmailClient(ctx context.Context, user *models.Users) (*gmail.Service, error) {
 	cfg := config.GetConfig()
-
-	if user.GmailRefreshToken == nil {
-		return nil, errs.BadRequest("Akun belum terhubung dengan Gmail. Gunakan tombol Hubungkan Gmail.")
-	}
-
-	// Decrypt tokens
-	refreshToken, err := utils.Decrypt(*user.GmailRefreshToken, cfg.EncryptionKey)
+	refreshToken, err := storedGmailRefreshToken(user)
 	if err != nil {
-		return nil, errs.InternalServerError("Gagal mendekripsi token Gmail")
+		return nil, err
 	}
 
 	var accessToken string
@@ -539,10 +544,16 @@ func (s *GmailServiceImpl) GetSyncStatus(userID uint) (*dto.GmailSyncStatusRespo
 		return nil, errs.NotFound("User tidak ditemukan")
 	}
 
+	connected := false
+	if user.GmailSyncEnabled {
+		_, tokenErr := storedGmailRefreshToken(user)
+		connected = tokenErr == nil
+	}
+
 	return &dto.GmailSyncStatusResponse{
 		StatusCode:       http.StatusOK,
 		Message:          "Status sync Gmail",
-		GmailSyncEnabled: user.GmailSyncEnabled && user.GmailRefreshToken != nil && *user.GmailRefreshToken != "",
+		GmailSyncEnabled: connected,
 		LastSyncAt:       user.LastGmailSyncAt,
 	}, nil
 }

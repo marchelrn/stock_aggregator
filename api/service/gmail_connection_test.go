@@ -133,3 +133,42 @@ func TestGmailConnection(t *testing.T) {
 		})
 	}
 }
+
+func TestUnreadableGmailTokenRequiresReconnection(t *testing.T) {
+	t.Setenv("ENV", "test")
+	t.Setenv("ENCRYPTION_KEY", strings.Repeat("k", 32))
+	config.LoadFromEnvironment()
+	valid, err := utils.Encrypt("refresh", config.GetConfig().EncryptionKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := utils.Encrypt("refresh", []byte(strings.Repeat("z", 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name      string
+		value     string
+		connected bool
+	}{
+		{"current key", valid, true}, {"old key", old, false}, {"damaged", "invalid", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &gmailConnectionRepo{user: models.Users{Id: 7, GmailSyncEnabled: true, GmailRefreshToken: &tc.value}}
+			svc := GmailServiceImpl{AuthRepository: repo}
+			status, err := svc.GetSyncStatus(7)
+			if err != nil || status.GmailSyncEnabled != tc.connected {
+				t.Fatalf("unexpected connection status %v, err %v", status, err)
+			}
+			if !tc.connected {
+				_, err := svc.getGmailClient(t.Context(), &repo.user)
+				if err == nil || !strings.Contains(err.Error(), "Hubungkan kembali Gmail") {
+					t.Fatalf("expected reconnect instruction, got %v", err)
+				}
+			}
+			if repo.saved {
+				t.Fatal("checking credentials modified the stored token")
+			}
+		})
+	}
+}
