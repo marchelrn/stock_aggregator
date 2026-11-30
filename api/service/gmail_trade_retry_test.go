@@ -2,11 +2,14 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -172,5 +175,57 @@ func TestTradeSyncImportsHistoryForReconnectedBroker(t *testing.T) {
 	}
 	if !trades.refs["30:fill"] {
 		t.Fatal("history was not saved to new broker")
+	}
+}
+
+type archiveTestParser struct{ retryTradeParser }
+
+func (p *archiveTestParser) ReviewAttachment(_ context.Context, m parser.EmailMetadata) (string, bool, error) {
+	return p.BrokerName(), m.Filename == "other.pdf", nil
+}
+
+func (*archiveTestParser) ClassifyTradeMarket(_ context.Context, pdf []byte, _ string) parser.TradeMarket {
+	if string(pdf) == "foreign" {
+		return parser.TradeMarketExcluded
+	}
+	return parser.TradeMarketIndonesia
+}
+
+func TestFailedTCArchiveDuringSync(t *testing.T) {
+	for _, env := range []string{"development", "testing", "production", ""} {
+		t.Run("env="+env, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			t.Setenv("ENV", env)
+			s := GmailServiceImpl{TradeParser: &archiveTestParser{}}
+			msg := &gmail.Message{Payload: &gmail.MessagePart{}}
+			for _, item := range []struct{ name, body string }{
+				{"TC.pdf", "unknown"}, {"duplicate.pdf", "unknown"}, {"valid.pdf", "valid"},
+				{"foreign.pdf", "foreign"}, {"other.pdf", "other"},
+			} {
+				msg.Payload.Parts = append(msg.Payload.Parts, &gmail.MessagePart{
+					Filename: item.name, Body: &gmail.MessagePartBody{Data: base64.RawURLEncoding.EncodeToString([]byte(item.body))},
+				})
+			}
+			trades, pending, err := s.processMessageAttachments(t.Context(), nil, msg, 1, nil, new(int), new(int))
+			if err != nil || len(trades) != 1 || len(pending) != 2 {
+				t.Fatalf("trades=%d pending=%d err=%v", len(trades), len(pending), err)
+			}
+			dir := filepath.Join("failed-tc", "samples")
+			files, err := os.ReadDir(dir)
+			if env != "development" && env != "testing" {
+				if !os.IsNotExist(err) {
+					t.Fatalf("unexpected archive: %v, %v", files, err)
+				}
+				return
+			}
+			expected := fmt.Sprintf("%x.pdf", sha256.Sum256([]byte("unknown")))
+			if err != nil || len(files) != 1 || files[0].Name() != expected {
+				t.Fatalf("archive contents: %v, %v", files, err)
+			}
+			data, err := os.ReadFile(filepath.Join(dir, expected))
+			if err != nil || string(data) != "unknown" {
+				t.Fatalf("archived attachment differs: %v", err)
+			}
+		})
 	}
 }

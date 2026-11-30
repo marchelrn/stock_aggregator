@@ -1256,6 +1256,15 @@ func (s *GmailServiceImpl) processSyncAttachments(ctx context.Context, gmailSrv 
 					return lookupErr
 				}
 			}
+			captureFailure := func() {
+				if reviewBroker != "" {
+					archiveFailedTC(digest, pdfBytes)
+				}
+			}
+			markPending := func(item dto.PendingTradePDF) {
+				captureFailure()
+				pending = append(pending, item)
+			}
 			classifier, marketAware := s.TradeParser.(interface {
 				ClassifyTradeMarket(context.Context, []byte, string) parser.TradeMarket
 			})
@@ -1274,7 +1283,7 @@ func (s *GmailServiceImpl) processSyncAttachments(ctx context.Context, gmailSrv 
 					log.Printf("Gmail TC: lampiran di luar saham BEI dilewati.")
 					return nil
 				case parser.TradeMarketUnknown:
-					pending = append(pending, dto.PendingTradePDF{Filename: part.Filename, Reason: "Pasar atau jenis produk pada konfirmasi transaksi belum dapat dipastikan."})
+					markPending(dto.PendingTradePDF{Filename: part.Filename, Reason: "Pasar atau jenis produk pada konfirmasi transaksi belum dapat dipastikan."})
 					return nil
 				}
 			}
@@ -1288,7 +1297,7 @@ func (s *GmailServiceImpl) processSyncAttachments(ctx context.Context, gmailSrv 
 					*reviewed++
 					return nil
 				}
-				pending = append(pending, dto.PendingTradePDF{Filename: part.Filename, Reason: "Transaksi belum terbaca. Coba sinkronkan kembali."})
+				markPending(dto.PendingTradePDF{Filename: part.Filename, Reason: "Transaksi belum terbaca. Coba sinkronkan kembali."})
 				return nil
 			}
 			var previous *models.TradeReview
@@ -1332,7 +1341,8 @@ func (s *GmailServiceImpl) processSyncAttachments(ctx context.Context, gmailSrv 
 						return nil
 					}
 					if market != parser.TradeMarketIndonesia {
-						pending = append(pending, dto.PendingTradePDF{Filename: part.Filename, Reason: "Pasar atau jenis produk pada konfirmasi transaksi belum dapat dipastikan."})
+						reviewBroker = broker
+						markPending(dto.PendingTradePDF{Filename: part.Filename, Reason: "Pasar atau jenis produk pada konfirmasi transaksi belum dapat dipastikan."})
 						return nil
 					}
 				}
@@ -1351,7 +1361,7 @@ func (s *GmailServiceImpl) processSyncAttachments(ctx context.Context, gmailSrv 
 					}
 					if row.State == "pending" && (localPDFEnabled() || geminiSyncEnabled(ctx)) {
 						if failed, exists := failedFallbacks[row.ID]; exists {
-							pending = append(pending, failed)
+							markPending(failed)
 							return nil
 						}
 						n, found, fallbackErr := s.syncFallbackPDF(ctx, uid, row.ID, pdfBytes, row.BrokerName, emailSentAt)
@@ -1363,7 +1373,7 @@ func (s *GmailServiceImpl) processSyncAttachments(ctx context.Context, gmailSrv 
 							failure := dto.PendingTradePDF{ReviewID: row.ID, Filename: part.Filename, Reason: fallbackErr.Error()}
 							failedFallbacks[row.ID] = failure
 							log.Printf("Gmail fallback review=%d: %s", row.ID, failure.Reason)
-							pending = append(pending, failure)
+							markPending(failure)
 						}
 						return nil
 					}
@@ -1373,13 +1383,18 @@ func (s *GmailServiceImpl) processSyncAttachments(ctx context.Context, gmailSrv 
 			}
 			switch {
 			case errors.Is(err, parser.ErrNoStockbitTradeRows):
-				pending = append(pending, dto.PendingTradePDF{Filename: part.Filename, Reason: err.Error()})
+				markPending(dto.PendingTradePDF{Filename: part.Filename, Reason: err.Error()})
 			case errors.Is(err, parser.ErrEmailNotApplicable) || (err != nil && (strings.Contains(err.Error(), "no extractable text") || strings.Contains(err.Error(), "no active template matches"))):
 				// An unrelated or unreadable PDF is not a fatal parse; keep visiting siblings.
+				if !errors.Is(err, parser.ErrEmailNotApplicable) {
+					captureFailure()
+				}
 				log.Printf("Skipping unreadable or inapplicable PDF %q: %v", part.Filename, err)
 			case err != nil:
+				captureFailure()
 				return fmt.Errorf("parse PDF %q: %w", part.Filename, err)
 			case len(parsed) == 0:
+				captureFailure()
 				return fmt.Errorf("parse PDF %q: no trades found", part.Filename)
 			default:
 				if !emailDate.IsZero() {
