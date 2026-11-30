@@ -59,6 +59,7 @@ func getMigrations() []migration {
 		&addTradeEmailSentAt{},
 		&portfolioPerformance{},
 		&portfolioPriceObservation{},
+		&expandGmailCacheMessageType{},
 	}
 }
 
