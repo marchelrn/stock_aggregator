@@ -9,7 +9,7 @@ import (
 
 func archiveFailedTC(digest string, pdf []byte) {
 	switch os.Getenv("ENV") {
-	case "development", "testing":
+	case "development", "testing", "production": // Only archive failed test cases in development, testing, and production environments.
 	default:
 		return
 	}
