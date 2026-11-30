@@ -1,14 +1,15 @@
 package handler
 
 import (
-	"golang.org/x/oauth2"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 
+	"golang.org/x/oauth2"
+
 	"github.com/gin-gonic/gin"
+	"github.com/marchelrn/stock_api/config"
 	"github.com/marchelrn/stock_api/contract"
 	"github.com/marchelrn/stock_api/dto"
 	errs "github.com/marchelrn/stock_api/pkg/error"
@@ -111,7 +112,8 @@ func (c *AuthController) CompleteGoogleLogin(ctx *gin.Context) {
 }
 
 func frontendAuthURL() string {
-	if frontendURL := os.Getenv("FRONTEND_URL"); frontendURL != "" {
+	config := config.GetConfig()
+	if frontendURL := config.FrontendURL; frontendURL != "" {
 		return strings.TrimRight(frontendURL, "/")
 	}
 	return "http://localhost:3000"
