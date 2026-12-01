@@ -3,7 +3,11 @@ backend-backup
 *.cjs
 node_modules
 .env
-.env.local
+.env.*
+!.env.example
+/.aws/
+/.codex/
+/tmp/
 *.log
 
 # Local agent skills and development notes
@@ -13,8 +17,10 @@ node_modules
 /BUG_FIX_SUMMARY.md
 /OPTIMIZATION_REPORT.md
 /RINGKASAN*.md
-/checkpoint/*
-!/checkpoint/stockbit-rights.md
+/checkpoint/
+/user-testing/
+/DEPLOYMENT.md
+/vercel.json
 skills-lock.json
 .agents/
 
