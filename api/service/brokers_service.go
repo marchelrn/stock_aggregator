@@ -73,11 +73,12 @@ func (s *BrokersService) GetBroker(userID uint, id int) (*dto.BasicBrokerRespons
 		StatusCode: http.StatusOK,
 		Message:    "Success received Broker",
 		Data: dto.Broker{
-			Id:           broker.ID,
-			Name:         broker.Name,
-			Cash:         broker.Cash,
-			CashBase:     broker.CashBase,
-			CashBaseAsOf: broker.CashBaseAsOf,
+			Id:                       broker.ID,
+			Name:                     broker.Name,
+			Cash:                     broker.Cash,
+			CashBase:                 broker.CashBase,
+			CashBaseAsOf:             broker.CashBaseAsOf,
+			HiddenFromAllocationCard: broker.HiddenFromAllocationCard,
 		},
 	}
 	return response, nil
@@ -92,11 +93,12 @@ func (s *BrokersService) GetAllBrokers(userID uint) (*dto.BasicBrokersResponse, 
 	var brokersData []dto.Broker
 	for _, broker := range brokers {
 		brokersData = append(brokersData, dto.Broker{
-			Id:           broker.ID,
-			Name:         broker.Name,
-			Cash:         broker.Cash,
-			CashBase:     broker.CashBase,
-			CashBaseAsOf: broker.CashBaseAsOf,
+			Id:                       broker.ID,
+			Name:                     broker.Name,
+			Cash:                     broker.Cash,
+			CashBase:                 broker.CashBase,
+			CashBaseAsOf:             broker.CashBaseAsOf,
+			HiddenFromAllocationCard: broker.HiddenFromAllocationCard,
 		})
 	}
 
@@ -120,13 +122,14 @@ func (s *BrokersService) GetBrokersDetails(userID uint, brokerName []string) (*d
 		stocksData := s.convertStocksToDTO(broker.Stocks)
 
 		brokerList = append(brokerList, dto.BrokerDetails{
-			Id:           broker.ID,
-			Name:         broker.Name,
-			Cash:         broker.Cash,
-			CashBase:     broker.CashBase,
-			CashBaseAsOf: broker.CashBaseAsOf,
-			StocksData:   stocksData,
-			StocksCount:  len(stocksData),
+			Id:                       broker.ID,
+			Name:                     broker.Name,
+			Cash:                     broker.Cash,
+			CashBase:                 broker.CashBase,
+			CashBaseAsOf:             broker.CashBaseAsOf,
+			HiddenFromAllocationCard: broker.HiddenFromAllocationCard,
+			StocksData:               stocksData,
+			StocksCount:              len(stocksData),
 		})
 	}
 
@@ -163,13 +166,14 @@ func (s *BrokersService) GetAllBrokersDetails(userID uint) (*dto.BrokersResponse
 			stocks = []dto.StocksData{}
 		}
 		brokerList = append(brokerList, dto.BrokerDetails{
-			Id:           broker.ID,
-			Name:         broker.Name,
-			Cash:         broker.Cash,
-			CashBase:     broker.CashBase,
-			CashBaseAsOf: broker.CashBaseAsOf,
-			StocksData:   stocks,
-			StocksCount:  len(stocks),
+			Id:                       broker.ID,
+			Name:                     broker.Name,
+			Cash:                     broker.Cash,
+			CashBase:                 broker.CashBase,
+			CashBaseAsOf:             broker.CashBaseAsOf,
+			HiddenFromAllocationCard: broker.HiddenFromAllocationCard,
+			StocksData:               stocks,
+			StocksCount:              len(stocks),
 		})
 	}
 
@@ -224,13 +228,14 @@ func (s *BrokersService) AddBrokerData(userID uint, payload *dto.BrokerRequest) 
 		BrokersData: dto.BrokersData{
 			Brokers: []dto.BrokerDetails{
 				{
-					Id:           brokerModels.ID,
-					Name:         brokerModels.Name,
-					Cash:         brokerModels.Cash,
-					CashBase:     brokerModels.CashBase,
-					CashBaseAsOf: brokerModels.CashBaseAsOf,
-					StocksData:   []dto.StocksData{},
-					StocksCount:  0,
+					Id:                       brokerModels.ID,
+					Name:                     brokerModels.Name,
+					Cash:                     brokerModels.Cash,
+					CashBase:                 brokerModels.CashBase,
+					CashBaseAsOf:             brokerModels.CashBaseAsOf,
+					HiddenFromAllocationCard: brokerModels.HiddenFromAllocationCard,
+					StocksData:               []dto.StocksData{},
+					StocksCount:              0,
 				},
 			},
 			CreatedAt: brokerModels.CreatedAt,
@@ -328,4 +333,12 @@ func (s *BrokersService) GetCashBreakdown(userID uint, id int) (*dto.CashBreakdo
 		Message:    "Rincian saldo kas",
 		Data:       *breakdown,
 	}, nil
+}
+
+func (s *BrokersService) SetAllocationVisibility(userID uint, id int, hidden bool) error {
+	err := s.BrokersRepository.SetAllocationVisibility(userID, id, hidden)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return errs.NotFound("Broker tidak ditemukan.")
+	}
+	return err
 }

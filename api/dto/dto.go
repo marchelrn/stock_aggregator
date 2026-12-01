@@ -65,21 +65,23 @@ type BrokerRequest struct {
 }
 
 type Broker struct {
-	Id           int        `json:"id"`
-	Name         string     `json:"name"`
-	Cash         float64    `json:"cash"`
-	CashBase     float64    `json:"cash_base"`
-	CashBaseAsOf *time.Time `json:"cash_base_as_of"`
+	HiddenFromAllocationCard bool       `json:"hidden_from_allocation_card"`
+	Id                       int        `json:"id"`
+	Name                     string     `json:"name"`
+	Cash                     float64    `json:"cash"`
+	CashBase                 float64    `json:"cash_base"`
+	CashBaseAsOf             *time.Time `json:"cash_base_as_of"`
 }
 
 type BrokerDetails struct {
-	Id           int          `json:"id"`
-	Name         string       `json:"name"`
-	Cash         float64      `json:"cash"`
-	CashBase     float64      `json:"cash_base"`
-	CashBaseAsOf *time.Time   `json:"cash_base_as_of"`
-	StocksData   []StocksData `json:"stocks_data"`
-	StocksCount  int          `json:"stocks_count"`
+	HiddenFromAllocationCard bool         `json:"hidden_from_allocation_card"`
+	Id                       int          `json:"id"`
+	Name                     string       `json:"name"`
+	Cash                     float64      `json:"cash"`
+	CashBase                 float64      `json:"cash_base"`
+	CashBaseAsOf             *time.Time   `json:"cash_base_as_of"`
+	StocksData               []StocksData `json:"stocks_data"`
+	StocksCount              int          `json:"stocks_count"`
 }
 
 // Transactions struct

@@ -137,3 +137,14 @@ func (r *BrokersRepository) UpdateBrokerData(userID uint, id int, payload *model
 	}
 	return &broker, nil
 }
+
+func (r *BrokersRepository) SetAllocationVisibility(userID uint, id int, hidden bool) error {
+	result := r.db.Model(&models.Broker{}).Where("user_id = ? AND id = ?", userID, id).UpdateColumn("hidden_from_allocation_card", hidden)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}

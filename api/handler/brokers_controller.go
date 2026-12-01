@@ -272,3 +272,27 @@ func parseBrokerIDParam(ctx *gin.Context) (int, bool) {
 	}
 	return id, true
 }
+
+func (c *BrokersController) SetAllocationVisibility(ctx *gin.Context) {
+	userID, err := getUserID(ctx)
+	if err != nil {
+		HandleError(ctx, err)
+		return
+	}
+	id, ok := parseBrokerIDParam(ctx)
+	if !ok {
+		return
+	}
+	var payload struct {
+		Hidden *bool `json:"hidden_from_allocation_card" binding:"required"`
+	}
+	if err := ctx.ShouldBindJSON(&payload); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Nilai hidden_from_allocation_card harus true atau false."})
+		return
+	}
+	if err := c.service.Brokers.SetAllocationVisibility(userID, id, *payload.Hidden); err != nil {
+		HandleError(ctx, err)
+		return
+	}
+	ctx.Status(http.StatusNoContent)
+}

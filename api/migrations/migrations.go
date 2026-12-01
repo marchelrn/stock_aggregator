@@ -36,6 +36,7 @@ func getMigrations() []migration {
 		&addTransactionTax{},
 		getAnchorCashToRegistration(),
 		getAddMetadataCashTemplates(),
+		getAlterTablesAddBrokerHiddenFromAllocationCard(),
 		&RefineMetadataCashSubjects{},
 		&PromoteMetadataTradeTemplates{},
 		&RefineStockbitDepositSubject{},

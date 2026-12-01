@@ -14,6 +14,7 @@ type Broker struct {
 	// Cash events count only after max(Users.CreatedAt, CashBaseAsOf).
 	CashBase     float64    `json:"cash_base"`
 	CashBaseAsOf *time.Time `json:"cash_base_as_of"`
+	HiddenFromAllocationCard bool       `json:"hidden_from_allocation_card" gorm:"column:hidden_from_allocation_card;default:false"`
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 }

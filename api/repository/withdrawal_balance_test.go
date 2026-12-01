@@ -66,3 +66,35 @@ func TestImportedWithdrawalFloor(t *testing.T) {
 		t.Fatalf("withdrawal history: %+v %v", recorded, err)
 	}
 }
+
+func TestAllocationVisibility(t *testing.T) {
+	dsn := os.Getenv("BROKER_VISIBILITY_TEST_DSN")
+	if dsn == "" {
+		t.Skip("requires disposable PostgreSQL")
+	}
+	db, err := gorm.Open(postgres.Open(dsn))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx := db.Begin()
+	defer tx.Rollback()
+	if err := tx.Exec("CREATE TEMP TABLE brokers (id integer primary key, user_id integer, cash numeric, hidden_from_allocation_card boolean default false)").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Exec("INSERT INTO brokers(id,user_id,cash) VALUES(9,1,125)").Error; err != nil {
+		t.Fatal(err)
+	}
+	repo := ImplBrokersRepository(tx)
+	if err := repo.SetAllocationVisibility(2, 9, true); err != gorm.ErrRecordNotFound {
+		t.Fatalf("wrong owner: %v", err)
+	}
+	for _, hidden := range []bool{true, true, false} {
+		if err := repo.SetAllocationVisibility(1, 9, hidden); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := repo.GetAllBrokers(1)
+		if err != nil || len(rows) != 1 || rows[0].HiddenFromAllocationCard != hidden || rows[0].Cash != 125 {
+			t.Fatalf("readback: %+v, %v", rows, err)
+		}
+	}
+}

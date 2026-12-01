@@ -108,6 +108,7 @@ func SetupRoutes(s *contract.Service) *gin.Engine {
 		protected.GET("/brokers-details", brokerController.GetAllBrokersDetails)
 		protected.GET("/broker/:name", brokerController.GetBrokersDetails)
 		protected.POST("/broker", brokerController.AddBrokerData)
+		protected.PATCH("/broker/:id/allocation-visibility", brokerController.SetAllocationVisibility)
 		protected.PUT("/broker/:id", brokerController.UpdateBrokerData)
 		protected.DELETE("/broker/:name", brokerController.DeleteBrokerData)
 		protected.POST("/broker/transfer-cash", brokerController.TransferCashBetweenBrokers)
