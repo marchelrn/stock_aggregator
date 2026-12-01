@@ -40,7 +40,7 @@ Buka dashboard di <http://localhost:8000>. Status backend tersedia di <http://lo
 ## Publikasi
 
 - **GitHub Pages** menyajikan halaman dokumentasi statis dari branch `main`, folder `/docs`. Halaman tersebut mengarahkan pembaca ke README ini.
-- **Vercel** menyajikan frontend. Di pengaturan proyek, pilih **Root Directory** `frontend`, preset **Vite**, build `npm run build`, dan output `dist`. Tetapkan `VITE_ENV=PRODUCTION` dan `VITE_PROD_API_URL` ke URL HTTPS backend sebelum membangun ulang.
+- **Vercel** menyajikan frontend. Jika Root Directory menggunakan root repositori, konfigurasi Vercel memilih build statis dari `frontend/package.json`. Jika menggunakan `frontend` sebagai Root Directory, pilih preset **Vite** dan output `dist`. Tetapkan `VITE_ENV=PRODUCTION` dan `VITE_PROD_API_URL` ke URL HTTPS backend sebelum membangun ulang.
 - **Backend** dijalankan terpisah dengan PostgreSQL. Sesuaikan origin frontend yang diizinkan API, `FRONTEND_URL`, dan callback Google untuk domain deployment.
 
 ## Pengujian
