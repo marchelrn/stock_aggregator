@@ -79,11 +79,11 @@ func LoadFromEnvironment() {
 
 func Production() string {
 	isProd := utils.SafeCompareString(os.Getenv("ENV"), "production")
+	db_url := os.Getenv("DB_URL")
 	if !isProd {
 		log.Println("Using local database")
 		return LocalDb()
 	}
-	db_url := os.Getenv("DB_URL")
 	if db_url == "" {
 		log.Fatal("DB_URL environment variable is not set")
 	}
