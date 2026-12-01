@@ -1,6 +1,7 @@
 // Shared domain types for the Stock Portfolio Dashboard.
 
 export interface Broker {
+  hidden_from_allocation_card?: boolean
   id: number
   name: string
   cash: number

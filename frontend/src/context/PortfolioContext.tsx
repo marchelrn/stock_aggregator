@@ -46,6 +46,7 @@ interface PortfolioContextValue {
     silent?: boolean;
     refreshPrices?: boolean;
   }) => Promise<void>;
+  setAllocationVisibility: (id: number, hidden: boolean) => Promise<void>;
   addBroker: (name: string, cash: number, pin?: string) => Promise<boolean>;
   addBrokerCash: (broker: Broker, cash: number) => Promise<boolean>;
   deleteBroker: (name: string) => Promise<boolean>;
@@ -560,6 +561,18 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     [setStatus, loadDashboard],
   );
 
+  const setAllocationVisibility = useCallback(async (id: number, hidden: boolean) => {
+    await api(`/broker/${id}/allocation-visibility`, {
+      method: "PATCH",
+      body: JSON.stringify({ hidden_from_allocation_card: hidden }),
+    });
+    setState(prev => ({
+      ...prev,
+      brokers: prev.brokers.map(broker => Number(broker.id) === id
+        ? { ...broker, hidden_from_allocation_card: hidden } : broker),
+    }));
+  }, []);
+
   const value = useMemo<PortfolioContextValue>(
     () => ({
       state,
@@ -567,6 +580,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       isError,
       setStatus,
       loadDashboard,
+      setAllocationVisibility,
       addBroker,
       addBrokerCash,
       deleteBroker,
@@ -590,6 +604,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       isError,
       setStatus,
       loadDashboard,
+      setAllocationVisibility,
       addBroker,
       addBrokerCash,
       deleteBroker,

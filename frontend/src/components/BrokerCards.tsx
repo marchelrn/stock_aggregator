@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { formatCurrency, formatNumber } from "../lib/formatters";
 import { buildSectorDistribution, UNCLASSIFIED_SECTOR } from "../lib/sectors";
+import { usePortfolio } from "../context/PortfolioContext";
 import { EyeOff } from "lucide-react";
 import type { PortfolioSummary } from "../types";
 
@@ -9,9 +10,9 @@ interface BrokerCardsProps {
 }
 
 export default function BrokerCards({ summary }: BrokerCardsProps) {
-  const [hiddenBrokers, setHiddenBrokers] = useState<Set<number>>(
-    () => new Set(),
-  );
+  const { state, setAllocationVisibility, setStatus } = usePortfolio();
+  const [saving, setSaving] = useState(false);
+  const hiddenBrokers = new Set(state.brokers.filter(b => b.hidden_from_allocation_card).map(b => Number(b.id)));
   const seeMoreRef = useRef<HTMLAnchorElement>(null);
   const brokers = summary?.brokers || [];
   const sortedBrokers = useMemo(
@@ -33,11 +34,19 @@ export default function BrokerCards({ summary }: BrokerCardsProps) {
   );
   const hiddenCount = sortedBrokers.length - visibleBrokers.length;
 
-  function hideBroker(id: number) {
-    setHiddenBrokers((hidden) => new Set(hidden).add(id));
-    requestAnimationFrame(() =>
-      seeMoreRef.current?.focus({ preventScroll: true }),
-    );
+  async function saveVisibility(ids: number[], hidden: boolean) {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const results = await Promise.allSettled(ids.map(id => setAllocationVisibility(id, hidden)));
+      if (results.some(result => result.status === "rejected")) {
+        setStatus("Pengaturan tampilan broker gagal disimpan. Coba lagi.", true);
+      } else {
+        requestAnimationFrame(() => (hidden ? seeMoreRef.current : document.getElementById("broker-allocation-cards"))?.focus({ preventScroll: true }));
+      }
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -48,7 +57,11 @@ export default function BrokerCards({ summary }: BrokerCardsProps) {
           <a
             ref={seeMoreRef}
             href="#broker-allocation-cards"
-            onClick={() => setHiddenBrokers(new Set())}
+            aria-disabled={saving}
+            onClick={event => {
+              event.preventDefault();
+              void saveVisibility([...hiddenBrokers], false);
+            }}
             className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-sm text-sm font-semibold text-teal-700 underline underline-offset-4 hover:text-teal-800 active:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700"
           >
             See more ({hiddenCount})
@@ -72,7 +85,8 @@ export default function BrokerCards({ summary }: BrokerCardsProps) {
               <button
                 type="button"
                 aria-label={`Sembunyikan ${broker.name}`}
-                onClick={() => hideBroker(broker.id)}
+                disabled={saving}
+                onClick={() => void saveVisibility([Number(broker.id)], true)}
                 className="-mt-2 inline-flex min-h-11 cursor-pointer items-center rounded-sm text-xs font-medium text-slate-600 hover:underline active:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
               >
                 <EyeOff size={20} />
