@@ -7,7 +7,9 @@ const isProduction = env === "PRODUCTION";
 const localHostUrl = import.meta.env.VITE_API_URL;
 const productionUrl = import.meta.env.VITE_PROD_API_URL;
 
-const defaultUrl = isProduction ? localHostUrl || productionUrl : productionUrl;
+const defaultUrl = isProduction
+  ? productionUrl || localHostUrl
+  : "http://localhost:8080";
 let baseUrl = defaultUrl.replace(/\/$/, "");
 
 // Dikirim ke window saat server membalas 401 untuk request yang membawa token

@@ -41,7 +41,7 @@ func SetupRoutes(s *contract.Service) *gin.Engine {
 	defaultConfig.AllowOrigins = []string{
 		"https://stockaggregator.me",
 		"https://www.stockaggregator.me",
-		"http://localhost:3000",
+		"http://localhost:8000",
 	}
 	defaultConfig.AllowMethods = []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"}
 	defaultConfig.AllowHeaders = []string{
