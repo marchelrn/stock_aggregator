@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -17,6 +18,7 @@ import type {
   Holding,
   PortfolioSummary,
   StockPriceMap,
+  StockPrice,
   Transaction,
   TransactionPayload,
   User,
@@ -93,6 +95,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [status, setStatusText] = useState("");
   const [isError, setIsError] = useState(false);
 
+  const dashboardRequest = useRef(0);
+
   const setStatus = useCallback((message: string, error = false) => {
     setStatusText(message);
     setIsError(error);
@@ -104,6 +108,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   const loadDashboard = useCallback(
     async (options: { silent?: boolean; refreshPrices?: boolean } = {}) => {
+      const request = ++dashboardRequest.current;
       let { silent = false } = options;
       if (getisProduction()) {
         silent = true;
@@ -111,13 +116,15 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       if (!silent) setStatus("Loading data...");
 
       try {
-        const [userInfo, brokersResult, holdingsResult] =
+        const [userInfo, brokersResult, cachedResult] =
           await Promise.allSettled([
             api("/api/auth/user"),
-            api("/brokers"),
-            api("/my/stocks"),
+            api("/brokers-details"),
+            api<{ data: StockPrice[] }>("/prices/cache"),
           ]);
 
+        if (request !== dashboardRequest.current) return;
+        if (brokersResult.status === "rejected") throw brokersResult.reason;
         const user: User | null =
           userInfo.status === "fulfilled"
             ? ((userInfo.value as UserResponse)?.data ?? null)
@@ -125,15 +132,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
         if (user?.name) localStorage.setItem("userName", user.name);
         if (user?.email) localStorage.setItem("userEmail", user.email);
-        const brokers =
-          brokersResult.status === "fulfilled"
-            ? normalizeArray<Broker>(brokersResult.value)
-            : [];
-        const holdings =
-          holdingsResult.status === "fulfilled"
-            ? normalizeArray<Holding>(holdingsResult.value)
-            : [];
-
+        const brokers = normalizeArray<Broker & { stocks_data: Holding[] }>(brokersResult.value);
+        const holdings = brokers.flatMap(broker => broker.stocks_data);
         const uniqueTickers = [
           ...new Set(
             holdings
@@ -143,7 +143,18 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         ];
 
         let missingPrices: string[] = [];
-        let stockPrices: StockPriceMap = {};
+        const stockPrices: StockPriceMap = {};
+        const held = new Set(uniqueTickers);
+        if (cachedResult.status === "fulfilled") {
+          for (const row of cachedResult.value.data ?? []) {
+            if (held.has(row.ticker)) stockPrices[row.ticker] = row;
+          }
+        }
+        setState(prev => ({
+          ...prev, user, brokers, holdings, stockPrices,
+          summary: buildSummary(brokers, holdings, stockPrices),
+          historyRevision: prev.historyRevision + 1,
+        }));
         if (uniqueTickers.length > 0) {
           const tickerQuery = uniqueTickers.join(",");
           const query = new URLSearchParams({ ticker: tickerQuery });
@@ -153,46 +164,21 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
               data: StockPriceMap;
               not_found?: string[];
             }>(`/prices?${query}`, { cache: "no-store" });
-            stockPrices = response.data;
+            if (request !== dashboardRequest.current) return;
+            const updated = { ...stockPrices, ...response.data };
+            setState(prev => ({
+              ...prev, stockPrices: updated,
+              summary: buildSummary(prev.brokers, prev.holdings, updated),
+            }));
             missingPrices = response.not_found || [];
           } catch (error) {
             if (options.refreshPrices) throw error;
           }
         }
 
-        const summary = buildSummary(brokers, holdings, stockPrices);
-
-        setState((prev) => ({
-          ...prev,
-          user,
-          brokers,
-          holdings,
-          historyRevision: prev.historyRevision + 1,
-          stockPrices,
-          summary,
-        }));
-
-        if (
-          brokersResult.status === "rejected" ||
-          holdingsResult.status === "rejected" ||
-          missingPrices.length > 0
-        ) {
-          const msg = [
-            missingPrices.length
-              ? `Harga belum tersedia untuk ${missingPrices.join(", ")}`
-              : null,
-            brokersResult.status === "rejected"
-              ? `brokers: ${(brokersResult.reason as Error)?.message || "failed"}`
-              : null,
-            holdingsResult.status === "rejected"
-              ? `stocks: ${(holdingsResult.reason as Error)?.message || "failed"}`
-              : null,
-          ]
-            .filter(Boolean)
-            .join(" | ");
-
-          if (!silent)
-            setStatus(`Partial load from ${getBaseUrl()} (${msg})`, true);
+        if (request !== dashboardRequest.current) return;
+        if (missingPrices.length > 0) {
+          if (!silent) setStatus(`Harga belum tersedia untuk ${missingPrices.join(", ")}`, true);
           return;
         }
         if (!silent) setStatus(`Data loaded from ${getBaseUrl()}`);
