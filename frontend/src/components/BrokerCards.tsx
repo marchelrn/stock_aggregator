@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { formatCurrency, formatNumber } from "../lib/formatters";
 import { buildSectorDistribution, UNCLASSIFIED_SECTOR } from "../lib/sectors";
 import { usePortfolio } from "../context/PortfolioContext";
+import { Link } from "react-router-dom";
 import { EyeOff } from "lucide-react";
 import type { PortfolioSummary } from "../types";
 
@@ -12,7 +13,11 @@ interface BrokerCardsProps {
 export default function BrokerCards({ summary }: BrokerCardsProps) {
   const { state, setAllocationVisibility, setStatus } = usePortfolio();
   const [saving, setSaving] = useState(false);
-  const hiddenBrokers = new Set(state.brokers.filter(b => b.hidden_from_allocation_card).map(b => Number(b.id)));
+  const hiddenBrokers = new Set(
+    state.brokers
+      .filter((b) => b.hidden_from_allocation_card)
+      .map((b) => Number(b.id)),
+  );
   const seeMoreRef = useRef<HTMLAnchorElement>(null);
   const brokers = summary?.brokers || [];
   const sortedBrokers = useMemo(
@@ -38,11 +43,21 @@ export default function BrokerCards({ summary }: BrokerCardsProps) {
     if (saving) return;
     setSaving(true);
     try {
-      const results = await Promise.allSettled(ids.map(id => setAllocationVisibility(id, hidden)));
-      if (results.some(result => result.status === "rejected")) {
-        setStatus("Pengaturan tampilan broker gagal disimpan. Coba lagi.", true);
+      const results = await Promise.allSettled(
+        ids.map((id) => setAllocationVisibility(id, hidden)),
+      );
+      if (results.some((result) => result.status === "rejected")) {
+        setStatus(
+          "Pengaturan tampilan broker gagal disimpan. Coba lagi.",
+          true,
+        );
       } else {
-        requestAnimationFrame(() => (hidden ? seeMoreRef.current : document.getElementById("broker-allocation-cards"))?.focus({ preventScroll: true }));
+        requestAnimationFrame(() =>
+          (hidden
+            ? seeMoreRef.current
+            : document.getElementById("broker-allocation-cards")
+          )?.focus({ preventScroll: true }),
+        );
       }
     } finally {
       setSaving(false);
@@ -51,18 +66,26 @@ export default function BrokerCards({ summary }: BrokerCardsProps) {
 
   return (
     <section className="rounded-2xl border border-slate-300 bg-white/80 p-4 shadow-sm backdrop-blur">
-      <header className="flex min-h-11 items-center justify-between gap-2">
-        <h2 className="min-w-0 text-xl font-semibold">Broker Allocation</h2>
+      <header className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+        <div className="flex min-w-0 items-center gap-5">
+          <h2 className="shrink-0 text-xl font-semibold">Broker Allocation</h2>
+          <Link
+            to="/brokerlist"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-teal-700 underline active:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            Supported Brokers
+          </Link>
+        </div>
         {hiddenCount > 0 && (
           <a
             ref={seeMoreRef}
             href="#broker-allocation-cards"
             aria-disabled={saving}
-            onClick={event => {
+            onClick={(event) => {
               event.preventDefault();
               void saveVisibility([...hiddenBrokers], false);
             }}
-            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-sm text-sm font-semibold text-teal-700 underline underline-offset-4 hover:text-teal-800 active:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700"
+            className="ml-auto inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-sm text-sm font-semibold text-teal-700 underline underline-offset-4 hover:text-teal-800 active:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700"
           >
             See more ({hiddenCount})
           </a>
