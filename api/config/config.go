@@ -30,12 +30,12 @@ func GetConfig() *Config {
 
 func Load() {
 	log.Println("Loading configuration...")
-
 	err := godotenv.Load()
-	if err != nil {
-		log.Printf("Error loading .env file: %v", err)
+	if os.Getenv("ENV") != "production" {
+		if err != nil {
+			log.Printf("Error loading .env file: %v", err)
+		}
 	}
-
 	LoadFromEnvironment()
 }
 
