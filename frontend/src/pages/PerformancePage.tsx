@@ -120,14 +120,34 @@ export default function PerformancePage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    api<{ data: BrokerPoint[] }>("/api/portfolio/performance", {
-      signal: controller.signal,
-    })
-      .then(({ data }) => setPoints(data))
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
-      });
-    return () => controller.abort();
+    let loading = false;
+    let loaded = false;
+    async function refresh() {
+      if (loading || document.hidden) return;
+      loading = true;
+      try {
+        const { data } = await api<{ data: BrokerPoint[] }>("/api/portfolio/performance", {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setPoints(data);
+          setError(false);
+          loaded = true;
+        }
+      } catch {
+        if (!loaded && !controller.signal.aborted) setError(true);
+      } finally {
+        loading = false;
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [attempt]);
 
   const { brokers, sessions } = useMemo(() => {

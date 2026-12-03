@@ -38,7 +38,9 @@ type Repository struct {
 }
 
 type PortfolioPerformanceRepository interface {
-	List(context.Context, uint, string) ([]dto.PortfolioPerformancePoint, error)
+	HeldTickers(context.Context, uint) ([]string, error)
+	Live(context.Context, uint, time.Time) ([]dto.PortfolioPerformancePoint, error)
+	List(context.Context, uint, string, string) ([]dto.PortfolioPerformancePoint, error)
 	MissingTickers(context.Context, time.Time, time.Time) ([]string, error)
 	Capture(context.Context, time.Time, time.Time, time.Time) error
 }
