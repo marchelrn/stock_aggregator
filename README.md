@@ -51,3 +51,11 @@ Buka dashboard di <http://localhost:8000>. Status backend tersedia di <http://lo
 ```
 
 Lihat [dokumentasi API](api/README.md) untuk rincian endpoint dan [konfigurasi Compose](compose.yaml) untuk port serta layanan lokal.
+
+### Snapshot Performance di Render
+
+Terapkan Blueprint dari `render.yaml` pada branch yang dipakai di produksi. Atur `DB_URL` pada cron job `portfolio-snapshot` ke database backend yang sudah dimigrasikan. Jika memakai internal database URL Render, pilih region yang sama dengan database. Periksa biaya cron job yang ditampilkan Render sebelum mengaktifkan layanan.
+
+Render menjalankan perintah terpisah dari web API pada Senin–Jumat pukul **18.30 dan 23.30 WITA** (10.30 dan 15.30 UTC). Pencatatan pertama menyimpan nilai setelah penutupan. Pencatatan kedua membaca ulang posisi dan kas untuk memasukkan transaksi yang sudah masuk sejak sore. Job melewati hari libur di kalender bursa aplikasi. Pengulangan memperbarui snapshot tanggal yang sama dalam satu transaksi database.
+
+Periksa **Logs** pada layanan cron untuk baris `Snapshot portofolio tersimpan` beserta tanggal dan jumlah broker. Jika kedua eksekusi gagal, gunakan **Trigger Run** setelah penutupan dan sebelum tengah malam WITA pada hari bursa yang sama. Job memakai posisi saat dijalankan dan tidak mengisi ulang tanggal lampau.

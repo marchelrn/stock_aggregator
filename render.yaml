@@ -1,0 +1,13 @@
+services:
+  - type: cron
+    name: portfolio-snapshot
+    runtime: go
+    rootDir: api
+    buildCommand: go build -o portfolio-snapshot ./cmd/portfolio-snapshot
+    startCommand: ./portfolio-snapshot
+    schedule: "30 10,15 * * 1-5"
+    envVars:
+      - key: ENV
+        value: production
+      - key: DB_URL
+        sync: false
