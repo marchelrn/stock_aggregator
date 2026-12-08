@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"log"
 	"time"
 
 	"github.com/marchelrn/stock_api/dto"
@@ -62,14 +63,15 @@ func (r portfolioPerformance) MissingTickers(ctx context.Context, start, end tim
 
 func (r portfolioPerformance) Capture(ctx context.Context, start, end, capturedAt time.Time) error {
 	date := start.Format("2006-01-02")
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	var rows int64
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext('portfolio_performance'), CAST(? AS date) - DATE '2000-01-01')", date).Error; err != nil {
 			return err
 		}
 		if err := tx.Exec("DELETE FROM portfolio_performance WHERE session_date = CAST(? AS date)", date).Error; err != nil {
 			return err
 		}
-		return tx.Exec(`
+		result := tx.Exec(`
 			INSERT INTO portfolio_performance
 				(user_id, session_date, broker_id, broker_name, total_value, unpriced_holdings, captured_at)
 			SELECT b.user_id, CAST(? AS date), b.id, b.name,
@@ -77,6 +79,12 @@ func (r portfolioPerformance) Capture(ctx context.Context, start, end, capturedA
 				count(s.id) FILTER (WHERE p.quoted_at IS NULL OR p.quoted_at < ?
 					OR p.observed_at IS NULL OR p.observed_at < ?), ?
 			`+performanceHoldings+` GROUP BY b.user_id, b.id, b.name, b.cash`,
-			date, start, start.Add(17*time.Hour+30*time.Minute), capturedAt, end).Error
+			date, start, start.Add(17*time.Hour+30*time.Minute), capturedAt, end)
+		rows = result.RowsAffected
+		return result.Error
 	})
+	if err == nil {
+		log.Printf("Snapshot portofolio tersimpan: tanggal=%s broker=%d", date, rows)
+	}
+	return err
 }
